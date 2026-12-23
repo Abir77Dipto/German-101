@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "UserPrefs": {
+      "title": "UserPrefs",
+      "description": "Compact per-user study stats and linked Google Docs preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "totalCorrect": {
+          "type": "number"
+        },
+        "totalAnswered": {
+          "type": "number"
+        },
+        "docPrefs": {
+          "type": "object",
+          "description": "Optional linked Google Docs metadata keyed by role (verbs, past, future, nouns, phrases)."
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "streak", "totalCorrect", "totalAnswered", "docPrefs", "seeded", "createdAt", "updatedAt"]
+    },
+    "UserSearches": {
+      "title": "UserSearches",
+      "description": "Deduplicated search history lists for Notebook, Phrases, Practice, and Docs URLs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verbSearches": {
+          "type": "array",
+          "description": "Bounded unique list of verb searches (max 200)."
+        },
+        "phraseSearches": {
+          "type": "array",
+          "description": "Bounded unique list of phrase searches (max 200)."
+        },
+        "practiceTopics": {
+          "type": "array",
+          "description": "Bounded unique list of reading topics practiced (max 30)."
+        },
+        "docSearches": {
+          "type": "array",
+          "description": "Bounded unique list of linked Google Docs search items (max 50)."
+        },
+        "readingSeen": {
+          "type": "array",
+          "description": "Bounded unique list of seen beginner reading sentences (max 500)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "verbSearches", "phraseSearches", "practiceTopics", "docSearches", "readingSeen", "createdAt", "updatedAt"]
+    },
+    "VerbEntry": {
+      "title": "VerbEntry",
+      "description": "German verb conjugation sheet with four gender-coded example sentences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "infinitive": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "english": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "verbType": {
+          "type": "string",
+          "enum": ["Regular", "Stem-changing", "Separable", "Irregular", "Separable & Irregular"]
+        },
+        "separablePrefix": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "auxiliary": {
+          "type": "string",
+          "enum": ["haben", "sein"]
+        },
+        "participle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "simplePast": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "examples": {
+          "type": "array"
+        },
+        "conjugations": {
+          "type": "array"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "draftCorrections": {
+          "type": "array"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["seed", "generated", "draft", "custom"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "infinitive", "english", "verbType", "auxiliary", "participle", "simplePast", "examples", "conjugations", "source", "createdAt", "updatedAt"]
+    },
+    "SavedNoun": {
+      "title": "SavedNoun",
+      "description": "Saved German noun with article in singular and plural form.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "english": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "englishPlural": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "article": {
+          "type": "string",
+          "enum": ["der", "die", "das"]
+        },
+        "noun": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "plural": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "exampleGerman": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "exampleEnglish": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "english", "article", "noun", "plural", "createdAt", "updatedAt"]
+    },
+    "SavedPhrase": {
+      "title": "SavedPhrase",
+      "description": "Saved English-to-German phrase or sentence.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "english": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "german": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["neutral", "informal", "formal"]
+        },
+        "grammarNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "english", "german", "tone", "createdAt", "updatedAt"]
+    },
+    "TranslationRecord": {
+      "title": "TranslationRecord",
+      "description": "Unique saved translation lookup result.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "english": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["neutral", "informal", "formal"]
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "english", "tone", "result", "createdAt", "updatedAt"]
+    },
+    "DraftRecord": {
+      "title": "DraftRecord",
+      "description": "Unique saved Check Draft submission and review result.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "draft": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2600
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "draft", "result", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/state/prefs": {
+      "schema": { "$ref": "UserPrefs" },
+      "description": "User quiz stats, migration flag, and linked Google Docs preferences."
+    },
+    "/users/{userId}/state/searches": {
+      "schema": { "$ref": "UserSearches" },
+      "description": "User deduplicated search lists for Notebook, Phrases, Practice, and Docs."
+    },
+    "/users/{userId}/verbs/{verbId}": {
+      "schema": { "$ref": "VerbEntry" },
+      "description": "User verb sheets stored individually for low-write cloud sync."
+    },
+    "/users/{userId}/nouns/{nounId}": {
+      "schema": { "$ref": "SavedNoun" },
+      "description": "User saved nouns with singular and plural forms and articles."
+    },
+    "/users/{userId}/phrases/{phraseId}": {
+      "schema": { "$ref": "SavedPhrase" },
+      "description": "User saved English-to-German phrases and sentences."
+    },
+    "/users/{userId}/translations/{translationId}": {
+      "schema": { "$ref": "TranslationRecord" },
+      "description": "User deduplicated translation search history."
+    },
+    "/users/{userId}/drafts/{draftId}": {
+      "schema": { "$ref": "DraftRecord" },
+      "description": "User deduplicated rough-draft check history."
+    }
+  }
+}

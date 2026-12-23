@@ -1,0 +1,401 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // Validation blueprints (used on BOTH create and update)
+    function isValidUserPrefs(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.streak is number && data.streak >= 0 && data.streak <= 1000000
+        && data.totalCorrect is number && data.totalCorrect >= 0 && data.totalCorrect <= 10000000
+        && data.totalAnswered is number && data.totalAnswered >= 0 && data.totalAnswered <= 10000000
+        && data.docPrefs is map
+        && data.docPrefs.keys().hasOnly(['verbs', 'past', 'future', 'nouns', 'phrases'])
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSearches(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidStringList(data.verbSearches, 200)
+        && isValidStringList(data.phraseSearches, 200)
+        && isValidStringList(data.practiceTopics, 30)
+        && (data.docSearches is list && data.docSearches.size() <= 50 && (data.docSearches.size() == 0 || data.docSearches[0] is map))
+        && isValidStringList(data.readingSeen, 500)
+        && (!('locationalSearches' in data) || isValidStringList(data.locationalSearches, 200))
+        && (!('nonConcreteSearches' in data) || isValidStringList(data.nonConcreteSearches, 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocationalEntry(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 300
+        && data.german is string && data.german.size() >= 1 && data.german.size() <= 300
+        && data.preposition is string && data.preposition.size() >= 1 && data.preposition.size() <= 40
+        && data.noun is string && data.noun.size() >= 1 && data.noun.size() <= 100
+        && data.gender in ['der', 'die', 'das', 'plural']
+        && data.caseUsed in ['dative', 'accusative']
+        && data.phrase is string && data.phrase.size() >= 1 && data.phrase.size() <= 140
+        && isValidOptionalString(data, 'note', 400)
+        && data.source in ['seed', 'generated', 'custom']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNonConcreteEntry(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 180
+        && data.german is string && data.german.size() >= 1 && data.german.size() <= 180
+        && data.category in ['Adjective', 'Adverb', 'Abstract', 'Conjunction', 'Preposition', 'Other']
+        && isValidOptionalString(data, 'article', 10)
+        && data.exampleEnglish is string && data.exampleEnglish.size() <= 350
+        && data.exampleGerman is string && data.exampleGerman.size() <= 350
+        && isValidOptionalString(data, 'oppositeOrPair', 120)
+        && isValidOptionalString(data, 'note', 500)
+        && data.source in ['seed', 'generated', 'custom']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerbEntry(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.infinitive is string && data.infinitive.size() >= 1 && data.infinitive.size() <= 80
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 160
+        && data.verbType in ['Regular', 'Stem-changing', 'Separable', 'Irregular', 'Separable & Irregular']
+        && isValidOptionalString(data, 'separablePrefix', 40)
+        && data.auxiliary in ['haben', 'sein']
+        && data.participle is string && data.participle.size() >= 1 && data.participle.size() <= 80
+        && data.simplePast is string && data.simplePast.size() <= 80
+        && (data.examples is list && data.examples.size() <= 40 && (data.examples.size() == 0 || data.examples[0] is map))
+        && (data.conjugations is list && data.conjugations.size() <= 12 && (data.conjugations.size() == 0 || data.conjugations[0] is map))
+        && isValidOptionalString(data, 'note', 1200)
+        && (!('draftCorrections' in data) || (data.draftCorrections is list && data.draftCorrections.size() <= 30 && (data.draftCorrections.size() == 0 || data.draftCorrections[0] is map)))
+        && data.source in ['seed', 'generated', 'draft', 'custom']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedNoun(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 120
+        && isValidOptionalString(data, 'englishPlural', 120)
+        && data.article in ['der', 'die', 'das']
+        && data.noun is string && data.noun.size() >= 1 && data.noun.size() <= 120
+        && data.plural is string && data.plural.size() <= 120
+        && isValidOptionalString(data, 'exampleGerman', 300)
+        && isValidOptionalString(data, 'exampleEnglish', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedPhrase(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 500
+        && data.german is string && data.german.size() >= 1 && data.german.size() <= 500
+        && data.tone in ['neutral', 'informal', 'formal']
+        && isValidOptionalString(data, 'grammarNote', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTranslationRecord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 500
+        && data.tone in ['neutral', 'informal', 'formal']
+        && data.result is map
+        && data.result.keys().hasAll(['english', 'german', 'tone', 'partOfSpeech', 'alternatives', 'exampleEnglish', 'exampleGerman'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDraftRecord(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.draft is string && data.draft.size() >= 1 && data.draft.size() <= 2600
+        && data.result is map
+        && data.result.keys().hasAll(['summary', 'corrections', 'verbEntry'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Strict per-user data tree
+    match /users/{userId} {
+      // Compact preferences & stats document
+      match /state/prefs {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && incoming().keys().hasAll(['ownerId', 'streak', 'totalCorrect', 'totalAnswered', 'docPrefs', 'seeded', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'streak', 'totalCorrect', 'totalAnswered', 'docPrefs', 'seeded', 'createdAt', 'updatedAt'])
+          && isValidUserPrefs(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidUserPrefs(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'totalCorrect', 'totalAnswered', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['docPrefs', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'totalCorrect', 'totalAnswered', 'docPrefs', 'seeded', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      // Compact deduplicated search lists document
+      match /state/searches {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && incoming().keys().hasAll(['ownerId', 'verbSearches', 'phraseSearches', 'practiceTopics', 'docSearches', 'readingSeen', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'verbSearches', 'phraseSearches', 'practiceTopics', 'docSearches', 'readingSeen', 'locationalSearches', 'nonConcreteSearches', 'createdAt', 'updatedAt'])
+          && isValidUserSearches(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidUserSearches(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['verbSearches', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['phraseSearches', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['practiceTopics', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['docSearches', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['readingSeen', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['locationalSearches', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['nonConcreteSearches', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['practiceTopics', 'readingSeen', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['verbSearches', 'phraseSearches', 'practiceTopics', 'docSearches', 'readingSeen', 'locationalSearches', 'nonConcreteSearches', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      // Verb entries subcollection
+      match /verbs/{verbId} {
+        allow get: if isValidId(userId) && isValidId(verbId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(verbId)
+          && incoming().keys().hasAll(['ownerId', 'infinitive', 'english', 'verbType', 'auxiliary', 'participle', 'simplePast', 'examples', 'conjugations', 'source', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'infinitive', 'english', 'verbType', 'separablePrefix', 'auxiliary', 'participle', 'simplePast', 'examples', 'conjugations', 'note', 'draftCorrections', 'source', 'createdAt', 'updatedAt'])
+          && isValidVerbEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(verbId)
+          && isValidVerbEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['examples', 'note', 'draftCorrections', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(verbId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Saved nouns subcollection
+      match /nouns/{nounId} {
+        allow get: if isValidId(userId) && isValidId(nounId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(nounId)
+          && incoming().keys().hasAll(['ownerId', 'english', 'article', 'noun', 'plural', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'english', 'englishPlural', 'article', 'noun', 'plural', 'exampleGerman', 'exampleEnglish', 'createdAt', 'updatedAt'])
+          && isValidSavedNoun(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(nounId)
+          && isValidSavedNoun(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['english', 'englishPlural', 'article', 'noun', 'plural', 'exampleGerman', 'exampleEnglish', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(nounId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Saved phrases subcollection
+      match /phrases/{phraseId} {
+        allow get: if isValidId(userId) && isValidId(phraseId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(phraseId)
+          && incoming().keys().hasAll(['ownerId', 'english', 'german', 'tone', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'english', 'german', 'tone', 'grammarNote', 'createdAt', 'updatedAt'])
+          && isValidSavedPhrase(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(phraseId)
+          && isValidSavedPhrase(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['english', 'german', 'tone', 'grammarNote', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(phraseId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Saved translation search history subcollection
+      match /translations/{translationId} {
+        allow get: if isValidId(userId) && isValidId(translationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(translationId)
+          && incoming().keys().hasAll(['ownerId', 'english', 'tone', 'result', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'english', 'tone', 'result', 'createdAt', 'updatedAt'])
+          && isValidTranslationRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(translationId)
+          && isValidTranslationRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['result', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(translationId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Saved rough draft checks subcollection
+      match /drafts/{draftId} {
+        allow get: if isValidId(userId) && isValidId(draftId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(draftId)
+          && incoming().keys().hasAll(['ownerId', 'draft', 'result', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'draft', 'result', 'createdAt', 'updatedAt'])
+          && isValidDraftRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(draftId)
+          && isValidDraftRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['result', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(draftId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // German locational sentences subcollection
+      match /locational/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && incoming().keys().hasAll(['ownerId', 'english', 'german', 'preposition', 'noun', 'gender', 'caseUsed', 'phrase', 'source', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'english', 'german', 'preposition', 'noun', 'gender', 'caseUsed', 'phrase', 'note', 'source', 'createdAt', 'updatedAt'])
+          && isValidLocationalEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidLocationalEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['english', 'german', 'preposition', 'noun', 'gender', 'caseUsed', 'phrase', 'note', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Non concrete words (adjectives, adverbs, abstract nouns, conjunctions) subcollection
+      match /nonconcrete/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && incoming().keys().hasAll(['ownerId', 'english', 'german', 'category', 'exampleEnglish', 'exampleGerman', 'source', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'english', 'german', 'category', 'article', 'exampleEnglish', 'exampleGerman', 'oppositeOrPair', 'note', 'source', 'createdAt', 'updatedAt'])
+          && isValidNonConcreteEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidNonConcreteEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['english', 'german', 'category', 'article', 'exampleEnglish', 'exampleGerman', 'oppositeOrPair', 'note', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

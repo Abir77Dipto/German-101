@@ -1,0 +1,6 @@
+{
+  "name": "Verbenheft",
+  "description": "German verb conjugation and accusative sentence study notebook with draft correction, practice drills, and Markdown export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
